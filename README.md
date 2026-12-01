@@ -6,6 +6,7 @@ Aplikasi **Simple Profile** merupakan sistem manajemen profil perusahaan dan emi
 > - Untuk dokumentasi lengkap mengenai versi PoC Yii 1, silakan merujuk ke **[README-Yii1.md](README-Yii1.md)**.
 > - Untuk catatan rinci keputusan teknis & arsitektur, lihat **[DEVELOPMENT.md](DEVELOPMENT.md)**.
 > - Untuk laporan pengujian fungsional & verifikasi endpoint, lihat **[TESTING.md](TESTING.md)**.
+> - Untuk daftar tugas, perbaikan teknis, dan rencana lanjutan, lihat **[TODO.md](TODO.md)**.
 
 ---
 
@@ -248,7 +249,7 @@ Di Yii 2, tampilan menggunakan komponen bawaan yang lebih kaya:
 ## 7. Panduan Instalasi & Menjalankan Aplikasi
 
 ### A. Prasyarat Sistem
-- PHP 7.4 atau PHP 8.0+
+- PHP 8.4+ (diperlukan oleh dependensi Composer saat ini; gunakan `phpbrew` bila PHP bawaan sistem versi lebih lama)
 - Composer 2.x
 - MySQL / MariaDB Server
 
@@ -298,31 +299,38 @@ Akses aplikasi pada peramban melalui alamat: `http://localhost:8080`.
 
 ## 8. Pengujian Otomatis (Testing)
 
-Aplikasi Yii 2 terintegrasi penuh dengan framework pengujian **Codeception**:
+Aplikasi Yii 2 terintegrasi dengan framework pengujian **Codeception v5** (pastikan service MariaDB aktif dan gunakan PHP 8.4+):
 
 ```bash
 cd yii2app
+# Build ulang actor classes bila konfigurasi suite berubah
+/home/asep/.phpbrew/php/php-8.4.28/bin/php vendor/bin/codecept build
+
 # Menjalankan seluruh unit test dan functional test
-vendor/bin/codecept run
+/home/asep/.phpbrew/php/php-8.4.28/bin/php vendor/bin/codecept run
 
 # Menjalankan unit test saja
-vendor/bin/codecept run unit
+/home/asep/.phpbrew/php/php-8.4.28/bin/php vendor/bin/codecept run unit
 
 # Menjalankan functional test
-vendor/bin/codecept run functional
+/home/asep/.phpbrew/php/php-8.4.28/bin/php vendor/bin/codecept run functional
 ```
+
+> [!NOTE]
+> `ContactFormCest` membutuhkan ekstensi PHP `gd` (dengan FreeType) atau `imagick` untuk merender widget Captcha.
 
 ---
 
 ## 9. Roadmap Pengembangan
 
 - [x] Evaluasi dan dokumentasi perbandingan arsitektur Yii 1 ([README-Yii1.md](README-Yii1.md)).
-- [x] Pembaruan dependensi modern Yii 2 (Yii 2.0.48, Symfony Mailer, Bootstrap 4).
+- [x] Pembaruan dependensi modern Yii 2 (Yii 2.0.54, Symfony Mailer, Bootstrap 4).
 - [x] Porting lengkap model ActiveRecord Yii 2 (`Company`, `Profile`, `Shareholder`, `Commissioner`, `Director`).
 - [x] Implementasi UI Master-Detail interaktif berbasis Bootstrap 4 Tabs.
 - [x] Integrasi otentikasi pengguna berbasis basis data dengan hashing password.
 - [x] Penyusunan catatan arsitektur & pengembangan komprehensif ([DEVELOPMENT.md](DEVELOPMENT.md)).
 - [x] Verifikasi dan laporan pengujian fungsional menyeluruh ([TESTING.md](TESTING.md)).
+- [x] Migrasi konfigurasi dan test suite ke Codeception v5 ([TODO.md](TODO.md) untuk daftar lanjutan).
 - [ ] Pengumpulan & penyajian data indeks emiten Bursa Efek Indonesia:
   - Data emiten konstituen **IDX30**.
   - Data emiten konstituen **IDX45**.

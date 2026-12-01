@@ -171,3 +171,19 @@ Untuk mendukung dependensi modern Yii 2 (Yii 2.0.54, Codeception 5, Symfony Mail
    ```
 2. **Koneksi Database TCP**:
    Pada [`yii2app/config/db.php`](yii2app/config/db.php), DSN disetel ke `mysql:host=127.0.0.1;port=3306;dbname=simple_profile` untuk portabilitas koneksi tanpa ketergantungan path socket unix lokal.
+
+---
+
+## 7. Migrasi Test Suite ke Codeception v5
+
+Konfigurasi pengujian di `yii2app/` telah diperbarui agar kompatibel dengan **Codeception 5.3.x** dan **PHP 8.4**:
+1. **Skema Konfigurasi Codeception v5**:
+   - [`yii2app/codeception.yml`](yii2app/codeception.yml): Mengganti `paths.log` menjadi `paths.output` dan `paths.helpers` menjadi `paths.support`, serta menambahkan `paths.envs`.
+   - [`unit.suite.yml`](yii2app/tests/unit.suite.yml) & [`functional.suite.yml`](yii2app/tests/functional.suite.yml): Mengganti `class_name` menjadi `actor`.
+2. **Pembaruan Assertion & Helper Test**:
+   - Menghapus ketergantungan fungsi global `expect_that()`/`expect_not()`/`expect()` (yang dihapus di Codeception v5) pada `ContactFormTest`, `LoginFormTest`, dan `UserTest`, digantikan dengan assertion standar PHPUnit (`$this->assertTrue()`, `$this->assertNotNull()`, dll.).
+   - Mengubah `$I->amOnPage(['site/contact'])` menjadi `$I->amOnRoute('site/contact')` pada [`ContactFormCest.php`](yii2app/tests/functional/ContactFormCest.php) agar sesuai tipe parameter `string` di Codeception v5.
+3. **Penyelarasan Data User & Database Test**:
+   - [`yii2app/config/test_db.php`](yii2app/config/test_db.php) diarahkan ke `mysql:host=127.0.0.1;port=3306;dbname=simple_profile` sesuai hak akses user `sp`.
+   - [`UserTest.php`](yii2app/tests/unit/models/UserTest.php) dan [`LoginFormCest.php`](yii2app/tests/functional/LoginFormCest.php) diselaraskan dengan seed akun database (`id = 1`, `access_token`, dan `auth_key`).
+   - Daftar item perbaikan lanjutan (termasuk `AccessControl`, penyesuaian `Company::$code`, dan dukungan ekstensi GD untuk Captcha) dicatat pada [`TODO.md`](TODO.md).
