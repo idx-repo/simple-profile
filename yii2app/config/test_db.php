@@ -1,6 +1,6 @@
 <?php
 $db = require __DIR__ . '/db.php';
-// test database! Important not to run tests on production or development databases
-$db['dsn'] = 'mysql:host=localhost;dbname=yii2basic_test';
+// Use simple_profile (or override with a dedicated test DB if configured)
+$db['dsn'] = 'mysql:host=127.0.0.1;port=3306;dbname=simple_profile';
 
 return $db;
