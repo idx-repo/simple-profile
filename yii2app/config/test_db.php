@@ -1,6 +1,9 @@
 <?php
 $db = require __DIR__ . '/db.php';
-// Use simple_profile (or override with a dedicated test DB if configured)
-$db['dsn'] = 'mysql:host=127.0.0.1;port=3306;dbname=simple_profile';
+// Use TEST_DB_NAME if provided, otherwise fall back to DB_NAME / simple_profile
+$testDbHost = getenv('TEST_DB_HOST') ?: (getenv('DB_HOST') ?: '127.0.0.1');
+$testDbPort = getenv('TEST_DB_PORT') ?: (getenv('DB_PORT') ?: '3306');
+$testDbName = getenv('TEST_DB_NAME') ?: (getenv('DB_NAME') ?: 'simple_profile');
+$db['dsn'] = "mysql:host={$testDbHost};port={$testDbPort};dbname={$testDbName}";
 
 return $db;

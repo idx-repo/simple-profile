@@ -287,10 +287,16 @@ cd yii2app
 php -S localhost:8080 -t yii2app/web
 ```
 
-**3. Menggunakan Docker Compose:**
+**3. Menggunakan Docker Compose (PHP 8.4 + MariaDB):**
 ```bash
-cd yii2app
-docker-compose up -d
+# Opsional: salin .env.example menjadi .env untuk menyesuaikan kredensial/port
+cp .env.example .env
+
+# Jalankan container PHP 8.4 (Apache + GD + pdo_mysql) dan MariaDB 10.11
+docker compose up -d --build
+
+# Jalankan test Codeception di dalam container
+docker compose exec php ./vendor/bin/codecept run
 ```
 
 Akses aplikasi pada peramban melalui alamat: `http://localhost:8080`.
