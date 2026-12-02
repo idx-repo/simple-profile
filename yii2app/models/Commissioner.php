@@ -33,8 +33,8 @@ class Commissioner extends ActiveRecord
         return [
             [['comp_id', 'name', 'job_desc'], 'required'],
             [['comp_id'], 'integer'],
-            [['name'], 'string', 'max' => 100],
-            [['job_desc'], 'string', 'max' => 30],
+            [['name'], 'string', 'max' => 200],
+            [['job_desc'], 'string', 'max' => 100],
             [['comp_id'], 'exist', 'skipOnError' => true, 'targetClass' => Company::class, 'targetAttribute' => ['comp_id' => 'id']],
         ];
     }

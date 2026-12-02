@@ -34,7 +34,7 @@ class Shareholder extends ActiveRecord
             [['comp_id', 'name', 'shares'], 'required'],
             [['comp_id'], 'integer'],
             [['shares'], 'number', 'min' => 0, 'max' => 100],
-            [['name'], 'string', 'max' => 100],
+            [['name'], 'string', 'max' => 200],
             [['comp_id'], 'exist', 'skipOnError' => true, 'targetClass' => Company::class, 'targetAttribute' => ['comp_id' => 'id']],
         ];
     }

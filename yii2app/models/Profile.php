@@ -37,10 +37,10 @@ class Profile extends ActiveRecord
         return [
             [['comp_id', 'hq_address', 'hq_phone', 'hq_fax', 'website', 'started_operation', 'associated_companies'], 'required'],
             [['comp_id'], 'integer'],
-            [['hq_address'], 'string'],
-            [['hq_phone', 'hq_fax'], 'string', 'max' => 40],
-            [['website', 'associated_companies'], 'string', 'max' => 100],
-            [['started_operation'], 'string', 'max' => 4],
+            [['hq_address', 'associated_companies'], 'string'],
+            [['hq_phone', 'hq_fax'], 'string', 'max' => 100],
+            [['website'], 'string', 'max' => 255],
+            [['started_operation'], 'string', 'max' => 20],
             [['comp_id'], 'exist', 'skipOnError' => true, 'targetClass' => Company::class, 'targetAttribute' => ['comp_id' => 'id']],
         ];
     }

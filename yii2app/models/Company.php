@@ -34,8 +34,8 @@ class Company extends ActiveRecord
     {
         return [
             [['code', 'name'], 'required'],
-            [['code'], 'string', 'max' => 5],
-            [['name'], 'string', 'max' => 100],
+            [['code'], 'string', 'max' => 4],
+            [['name'], 'string', 'max' => 200],
             [['code'], 'unique'],
         ];
     }
