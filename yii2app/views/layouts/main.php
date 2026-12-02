@@ -37,11 +37,10 @@ AppAsset::register($this);
     echo Nav::widget([
         'options' => ['class' => 'navbar-nav'],
         'items' => [
-            ['label' => 'Home', 'url' => ['/site/index']],
+            ['label' => 'Beranda', 'url' => ['/site/index']],
             ['label' => 'Perusahaan', 'url' => ['/company/index']],
             ['label' => 'Import IDX', 'url' => ['/idx-import/index'], 'visible' => !Yii::$app->user->isGuest],
-            ['label' => 'About', 'url' => ['/site/about']],
-            ['label' => 'Contact', 'url' => ['/site/contact']],
+            ['label' => 'Tentang', 'url' => ['/site/about']],
             Yii::$app->user->isGuest ? (
                 ['label' => 'Login', 'url' => ['/site/login']]
             ) : (

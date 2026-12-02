@@ -10,9 +10,40 @@ class IdxImporterTest extends \Codeception\Test\Unit
     public function testParseNativeIdxSampleFileAndDryRun()
     {
         $importer = new IdxImporter();
-        $samplePath = Yii::getAlias('@app/data/idx-sample.json');
+        $tmpFile = tempnam(sys_get_temp_dir(), 'idx_native_') . '.json';
+        file_put_contents($tmpFile, json_encode([
+            'Profiles' => [[
+                'KodeEmiten' => 'BBCA',
+                'NamaEmiten' => 'PT Bank Central Asia Tbk.',
+                'Alamat' => 'Menara BCA, Grand Indonesia, Jakarta 10310',
+                'Telepon' => '(021) 2358-8000',
+                'Fax' => '(021) 2358-8300',
+                'Website' => 'https://www.bca.co.id',
+                'TanggalPencatatan' => '2000-05-31T00:00:00',
+            ]],
+            'AnakPerusahaan' => [
+                ['Nama' => 'PT BCA Finance'],
+                ['Nama' => 'PT Bank BCA Syariah'],
+            ],
+            'PemegangSaham' => [
+                ['Nama' => 'PT Dwimuria Investama Andalan', 'Persentase' => 54.94],
+                ['Nama' => 'Masyarakat', 'Persentase' => 45.06],
+            ],
+            'Komisaris' => [
+                ['Nama' => 'Djohan Emir Setijoso', 'Jabatan' => 'Presiden Komisaris', 'Independen' => false],
+                ['Nama' => 'Raden Pardede', 'Jabatan' => 'Komisaris', 'Independen' => true],
+            ],
+            'Direktur' => [
+                ['Nama' => 'Jahja Setiaatmadja', 'Jabatan' => 'Presiden Direktur'],
+                ['Nama' => 'Vera Eve Lim', 'Jabatan' => 'Direktur Keuangan'],
+            ],
+        ]));
 
-        $records = $importer->parseFile($samplePath);
+        try {
+            $records = $importer->parseFile($tmpFile);
+        } finally {
+            @unlink($tmpFile);
+        }
         $this->assertCount(1, $records);
 
         $bbca = $records[0];
