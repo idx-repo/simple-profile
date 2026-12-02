@@ -32,6 +32,10 @@ Dokumen ini mencatat metodologi, matriks pengujian, log eksekusi, serta hasil ve
 | **TC-06** | **Endpoint HTTP - Halaman Login** | Akses `GET /index.php?r=site/login` via cURL. | Respon `HTTP 200 OK`, form login dan token CSRF ter-render. | **PASS** |
 | **TC-07** | **Endpoint HTTP - Daftar Perusahaan** | Akses `GET /index.php?r=company/index` via cURL. | Respon `HTTP 200 OK`, tabel GridView menampilkan daftar emiten dengan tombol aksi. | **PASS** |
 | **TC-08** | **Endpoint HTTP - Master-Detail Tabs** | Akses `GET /index.php?r=company/view&id=1` via cURL. | Respon `HTTP 200 OK`, 4 tab Bootstrap aktif dan seluruh rincian data emiten ter-render. | **PASS** |
+| **TC-09** | **Unit Test - REST API `CompanyResource`** | Uji `CompanyResourceTest` (`fields()`, `extraFields()`, HATEOAS `_links`) via `yii2app/tests/bin/codecept`. | `2 tests, 14 assertions` lulus tanpa error. | **PASS** |
+| **TC-10** | **Unit Test - Hybrid `IdxImporter`** | Uji `IdxImporterTest` (JSON native IDX, JSON wrapper, normalisasi, CSV, dry-run) via `yii2app/tests/bin/codecept`. | `3 tests, 29 assertions` lulus tanpa error. | **PASS** |
+| **TC-11** | **CLI Dry-Run - Importer IDX** | Eksekusi `./yii idx/import-file data/idx-sample.json --dry-run=1` via PHP 8.4 (`phpbrew`). | Output menampilkan ringkasan `[DRY-RUN] BBCA` (1 profil, 2 pemegang saham, 2 komisaris, 2 direksi) dengan exit code `0`. | **PASS** |
+| **TC-12** | **Functional Test - REST API `CompanyApiCest`** | Uji 401 unauthorized/invalid token, validasi 422, siklus CRUD, `?expand`, `?q`, lookup kode ticker, dan sub-resource. | Seluruh 5 skenario lulus saat service MariaDB aktif. | **READY (Needs DB)** |
 
 ---
 
@@ -104,24 +108,76 @@ Content-Type: text/html; charset=UTF-8
 
 ---
 
-## 4. Panduan Menjalankan Pengujian Secara Mandiri
+### C. Log Eksekusi Codeception v5 & Hybrid IDX Importer (via `phpbrew`)
 
-### 1. Menjalankan Uji Otomatis via CLI
-```bash
-phpbrew use php-8.4.28
-cd yii2app
-# Menjalankan console application check
-./yii
+#### 1. Unit Test REST API Resource (`CompanyResourceTest`)
+```text
+$ yii2app/tests/bin/codecept run unit models/CompanyResourceTest
+Codeception PHP Testing Framework v5.3.4
+Unit Tests (2) -----------------------------------------------------------------
+✔ CompanyResourceTest: Fields and extra fields (0.02s)
+✔ CompanyResourceTest: Links (0.00s)
+--------------------------------------------------------------------------------
+OK (2 tests, 14 assertions)
 ```
 
-### 2. Menjalankan Server Web & Uji Manual di Browser
+#### 2. Unit Test Hybrid IDX Importer (`IdxImporterTest`)
+```text
+$ yii2app/tests/bin/codecept run unit services/IdxImporterTest
+Codeception PHP Testing Framework v5.3.4
+Unit Tests (3) -----------------------------------------------------------------
+✔ IdxImporterTest: Parse native idx sample file and dry run (0.01s)
+✔ IdxImporterTest: Parse simplified wrapped json with normalization (0.00s)
+✔ IdxImporterTest: Parse csv file (0.00s)
+--------------------------------------------------------------------------------
+OK (3 tests, 29 assertions)
+```
+
+#### 3. Uji Dry-Run Console Command IDX Importer
+```text
+$ /home/asep/.phpbrew/php/php-8.4.28/bin/php yii2app/yii idx/import-file data/idx-sample.json --dry-run=1
+Mengimpor 1 emiten dari /home/asep/Github/asepkcakep/simple-profile/yii2app/data/idx-sample.json [DRY-RUN]...
+[DRY-RUN] BBCA - PT Bank Central Asia Tbk. (profile: 1, shareholders: 2, commissioners: 2, directors: 2)
+Selesai: 1 berhasil, 0 gagal.
+```
+
+---
+
+## 4. Panduan Menjalankan Pengujian Secara Mandiri
+
+### 1. Menjalankan Codeception Test Suite (Otomatis via `phpbrew`)
+Wrapper [`yii2app/tests/bin/codecept`](yii2app/tests/bin/codecept) otomatis memilih PHP 8.4 dari `phpbrew` (atau fallback ke `php` di `PATH` saat berjalan di Docker/CI):
+```bash
+cd yii2app
+# Semua suite (pastikan MariaDB aktif untuk test berbasis DB)
+./tests/bin/codecept run
+# atau via Composer:
+composer test
+
+# Unit test khusus API & IDX Importer (bisa jalan tanpa DB)
+./tests/bin/codecept run unit models/CompanyResourceTest
+./tests/bin/codecept run unit services/IdxImporterTest
+
+# Functional test REST API (membutuhkan MariaDB aktif)
+./tests/bin/codecept run functional CompanyApiCest
+```
+
+### 2. Menjalankan Pengujian di Docker Compose
+```bash
+docker compose up -d --build
+docker compose exec php ./yii migrate --interactive=0
+docker compose exec php ./vendor/bin/codecept run
+```
+
+### 3. Menjalankan Server Web & Uji Manual di Browser / cURL
 ```bash
 phpbrew use php-8.4.28
 cd yii2app
 ./yii serve --port=8080
 ```
-Buka browser pada alamat:
-- **Halaman Utama**: `http://localhost:8080/index.php`
-- **Halaman Login**: `http://localhost:8080/index.php?r=site/login` (Login: `admin` / `admin`)
-- **Modul Perusahaan**: `http://localhost:8080/index.php?r=company/index`
-- **Detail Emiten**: `http://localhost:8080/index.php?r=company/view&id=1`
+Buka browser atau uji endpoint:
+- **Halaman Utama**: `http://localhost:8080/`
+- **Halaman Login**: `http://localhost:8080/site/login` (Login: `admin` / `admin`)
+- **Modul Perusahaan**: `http://localhost:8080/company/index`
+- **Detail Emiten**: `http://localhost:8080/company/view?id=1`
+- **RESTful API Emiten**: `http://localhost:8080/api/v1/companies` (dengan header `Authorization: Bearer token-admin-1234567890`)

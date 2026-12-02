@@ -12,8 +12,8 @@ Daftar pekerjaan, perbaikan teknis, dan roadmap pengembangan untuk aplikasi **Si
   - `yii2app/controllers/ShareholderController.php`
   - `yii2app/controllers/CommissionerController.php`
   - `yii2app/controllers/DirectorController.php`
-- [ ] **Selaraskan Validasi Panjang `Company::$code`**
-  Di `yii2app/models/Company.php`, rule `code` menggunakan `'max' => 5`, sedangkan skema tabel `companies` di `db/create-database.sql` bertipe `char(4)`. Selaraskan ke `max => 4` (atau ubah skema jika memang butuh 5 karakter).
+- [x] **Selaraskan Validasi Panjang `Company::$code`**
+  Di `yii2app/models/Company.php`, rule `code` sudah diselaraskan ke `'max' => 4` agar cocok dengan skema tabel `companies` (`char(4)`), serta ditambahkan migration `m261202_000000_widen_company_detail_columns` untuk memperlebar kolom detail emiten IDX.
 
 ---
 

@@ -20,7 +20,8 @@ Aplikasi **Simple Profile** merupakan sistem manajemen profil perusahaan dan emi
 7. [Panduan Instalasi & Menjalankan Aplikasi](#7-panduan-instalasi--menjalankan-aplikasi)
 8. [Pengujian Otomatis (Testing)](#8-pengujian-otomatis-testing)
 9. [RESTful API (`/api/v1/companies`)](#9-restful-api-apiv1companies)
-10. [Roadmap Pengembangan](#10-roadmap-pengembangan)
+10. [Hybrid CLI Importer Emiten IDX (`./yii idx/...`)](#10-hybrid-cli-importer-emiten-idx-yii-idx)
+11. [Roadmap Pengembangan](#11-roadmap-pengembangan)
 
 ---
 
@@ -60,24 +61,29 @@ Aplikasi Yii 2 menggunakan struktur **Yii 2 Basic Project Template**:
 ```text
 yii2app/
 ├── assets/             # Definisi bundle aset (AppAsset.php, Bootstrap, jQuery)
-├── commands/           # Console controller / CLI commands (e.g. migrasi, sinkronisasi data)
+├── commands/           # Console controllers (HelloController, IdxController)
 ├── config/             # Konfigurasi aplikasi
-│   ├── web.php         # Konfigurasi web application utama
+│   ├── web.php         # Konfigurasi web application, urlManager REST & modul API
 │   ├── console.php     # Konfigurasi console application
-│   ├── db.php          # Konfigurasi koneksi database MySQL
+│   ├── db.php          # Konfigurasi koneksi DB berbasis env var (utf8mb4)
 │   ├── params.php      # Parameter global aplikasi
-│   └── test*.php       # Konfigurasi lingkungan testing
-├── controllers/        # Web Controllers (SiteController, CompanyController, dll.)
+│   └── test*.php       # Konfigurasi lingkungan testing Codeception
+├── controllers/        # Web Controllers (Site, Company, Profile, Shareholder, Commissioner, Director)
+├── data/               # Sampel dataset lokal untuk importer (idx-sample.json)
 ├── mail/               # Layout & view template untuk pengiriman email
+├── migrations/         # Database migrations (users & pelebaran kolom emiten IDX)
 ├── models/             # ActiveRecord models & form models
+├── modules/            # Modul berversi
+│   └── api/            # Modul RESTful API (/api/v1/companies)
 ├── runtime/            # Log aplikasi, cache file, debug runtime
-├── tests/              # Test suite Codeception (unit, functional, acceptance)
+├── services/           # Business & integration services (IdxImporter.php)
+├── tests/              # Test suite Codeception v5 (unit, functional, bin/codecept wrapper)
 ├── vagrant/            # Skrip provisioning Vagrant / VM
-├── views/              # Template tampilan web (layouts, site, dll.)
-├── web/                # Webroot publik (index.php, CSS, favicon, robots.txt)
+├── views/              # Template tampilan web (layouts, site, company tabs, dll.)
+├── web/                # Webroot publik (index.php, .htaccess, CSS, favicon)
 ├── widgets/            # Widget kustom antarmuka (Alert.php)
-├── composer.json       # Definisi dependensi & skrip Composer
-├── docker-compose.yml  # Definisi container Docker lokal
+├── composer.json       # Definisi dependensi & skrip Composer (`composer test`)
+├── docker-compose.yml  # Definisi container Docker bawaan template
 ├── requirements.php    # Skrip pemeriksa kompatibilitas server PHP
 └── yii                 # CLI executable Yii 2
 ```
@@ -94,14 +100,20 @@ yii2app/
 - **Testing & Dev**: `codeception/codeception: ^5.0`, `yiisoft/yii2-gii: ^2.2`, `yiisoft/yii2-debug: ^2.1`.
 
 ### B. Konfigurasi Database (`yii2app/config/db.php`)
-Menghubungkan ke basis data `simple_profile`:
+Menghubungkan ke basis data `simple_profile` dengan dukungan environment variables (kompatibel untuk lokal maupun Docker Compose):
 ```php
+$dbHost = getenv('DB_HOST') ?: '127.0.0.1';
+$dbPort = getenv('DB_PORT') ?: '3306';
+$dbName = getenv('DB_NAME') ?: 'simple_profile';
+$dbUser = getenv('DB_USER') ?: 'sp';
+$dbPass = getenv('DB_PASS') ?: 'sp';
+
 return [
     'class' => 'yii\db\Connection',
-    'dsn' => 'mysql:host=localhost;dbname=simple_profile',
-    'username' => 'sp',
-    'password' => 'sp',
-    'charset' => 'utf8',
+    'dsn' => "mysql:host={$dbHost};port={$dbPort};dbname={$dbName}",
+    'username' => $dbUser,
+    'password' => $dbPass,
+    'charset' => 'utf8mb4',
 ];
 ```
 
@@ -185,9 +197,9 @@ class Company extends ActiveRecord
     {
         return [
             [['code', 'name'], 'required'],
-            ['code', 'string', 'max' => 5],
-            ['name', 'string', 'max' => 100],
-            ['code', 'unique'],
+            [['code'], 'string', 'max' => 4],
+            [['name'], 'string', 'max' => 200],
+            [['code'], 'unique'],
         ];
     }
 
@@ -261,17 +273,14 @@ cd yii2app
 composer install
 ```
 
-### C. Konfigurasi Basis Data
-1. Pastikan database `simple_profile` sudah diinisialisasi (lihat skrip di `db/create-database.sql`).
-2. Konversi tabel ke engine InnoDB jika belum dilakukan:
-   ```sql
-   ALTER TABLE companies ENGINE = InnoDB;
-   ALTER TABLE profiles ENGINE = InnoDB;
-   ALTER TABLE shareholders ENGINE = InnoDB;
-   ALTER TABLE commisioners ENGINE = InnoDB;
-   ALTER TABLE directors ENGINE = InnoDB;
+### C. Konfigurasi Basis Data & Migrasi
+1. Pastikan database `simple_profile` sudah diinisialisasi menggunakan [`db/create-database.sql`](db/create-database.sql) (sudah menggunakan engine `InnoDB` & `utf8mb4`).
+2. Jalankan migrasi Yii 2 untuk tabel `users` dan pelebaran kolom detail emiten IDX:
+   ```bash
+   cd yii2app
+   ./yii migrate
    ```
-3. Sesuaikan akun database di `yii2app/config/db.php`.
+3. Sesuaikan akun database melalui environment variables (`.env`) atau [`yii2app/config/db.php`](yii2app/config/db.php).
 
 ### D. Menjalankan Server Pengembangan
 
@@ -357,22 +366,81 @@ Token bawaan hasil migrasi (`m230101_000000_create_users_table`): `token-admin-1
 | `GET` | `/api/v1/companies/{id}/commissioners` | Daftar dewan komisaris emiten |
 | `GET` | `/api/v1/companies/{id}/directors` | Daftar dewan direksi emiten |
 
+### Format Respon & Header
+- **Envelope koleksi**: Endpoint daftar (`GET /api/v1/companies` dan sub-resource koleksi) mengembalikan objek `{ "items": [...], "_links": {...}, "_meta": { "totalCount", "pageCount", "currentPage", "perPage" } }`.
+- **HATEOAS (`_links`)**: Setiap entitas emiten menyertakan tautan `self`, `byCode`, `profile`, `shareholders`, `commissioners`, `directors`, dan `collection`.
+- **CORS & Pagination Headers**: Mendukung preflight `OPTIONS` serta mengekspos header `X-Pagination-Current-Page`, `X-Pagination-Page-Count`, `X-Pagination-Per-Page`, dan `X-Pagination-Total-Count`.
+- **Error JSON**: Seluruh error (`401`, `404`, `422`, `500`) pada path `/api/*` otomatis diformat dalam JSON.
+
 ### Contoh Penggunaan (cURL)
 ```bash
-# Daftar emiten dengan pencarian dan ekspansi relasi
+# 1. Daftar emiten dengan pencarian, sorting, pagination, dan ekspansi relasi
 curl -H "Authorization: Bearer token-admin-1234567890" \
      -H "Accept: application/json" \
-     "http://localhost:8080/api/v1/companies?q=BCA&expand=profile,shareholders"
+     "http://localhost:8080/api/v1/companies?q=BCA&sort=code&page=1&per-page=20&expand=profile,shareholders"
 
-# Detail emiten berdasarkan kode ticker
+# 2. Detail emiten berdasarkan kode ticker
 curl -H "Authorization: Bearer token-admin-1234567890" \
      -H "Accept: application/json" \
      "http://localhost:8080/api/v1/companies/code/BBCA?expand=profile,shareholders,commissioners,directors"
+
+# 3. Tambah emiten baru (POST)
+curl -X POST \
+     -H "Authorization: Bearer token-admin-1234567890" \
+     -H "Content-Type: application/json" \
+     -H "Accept: application/json" \
+     -d '{"code":"BBRI","name":"PT Bank Rakyat Indonesia (Persero) Tbk."}' \
+     "http://localhost:8080/api/v1/companies"
+
+# 4. Perbarui sebagian data emiten (PATCH)
+curl -X PATCH \
+     -H "Authorization: Bearer token-admin-1234567890" \
+     -H "Content-Type: application/json" \
+     -d '{"name":"PT Bank Central Asia Tbk"}' \
+     "http://localhost:8080/api/v1/companies/1"
 ```
 
 ---
 
-## 10. Roadmap Pengembangan
+## 10. Hybrid CLI Importer Emiten IDX (`./yii idx/...`)
+
+Untuk mengisi atau memperbarui data emiten secara otomatis dan transaksional ke 5 tabel (`companies`, `profiles`, `shareholders`, `commisioners`, `directors`), tersedia console command [`IdxController`](yii2app/commands/IdxController.php) dan service [`IdxImporter`](yii2app/services/IdxImporter.php).
+
+### Format Input yang Didukung
+| Format | Keterangan |
+| :--- | :--- |
+| **Native IDX JSON** | Payload `GetCompanyProfilesDetail` (`Profiles`, `PemegangSaham`, `Komisaris`, `Direktur`, `AnakPerusahaan`), contoh di [`yii2app/data/idx-sample.json`](yii2app/data/idx-sample.json) |
+| **Simplified JSON** | Single object, list, atau wrapper (`items`, `data`, `companies`, `Results`) dengan key `code`, `name`, `profile`, `shareholders`, `commissioners`, `directors` |
+| **CSV** | Daftar emiten dengan header fleksibel (ID/EN), mis. `Kode Emiten`, `Nama Emiten`, `Alamat`, `Telepon`, `Fax`, `Website`, `Tahun Operasi`, `Anak Perusahaan` |
+
+### Opsi CLI & Contoh Penggunaan
+1. **Jalankan migration pelebaran kolom** (agar data asli IDX tidak terpotong):
+   ```bash
+   cd yii2app
+   ./yii migrate
+   ```
+2. **Mode Import File Lokal (JSON/CSV)** — direkomendasikan bila `idx.co.id` memblokir request HTTP CLI dengan Cloudflare:
+   ```bash
+   # Simulasi (dry-run) tanpa menulis ke database
+   ./yii idx/import-file data/idx-sample.json --dry-run=1
+
+   # Import & upsert ke database
+   ./yii idx/import-file data/idx-sample.json
+   ```
+3. **Mode HTTP Sync per Kode Emiten** (mendukung `--delay` ms, `--timeout` detik, `--base-url` untuk proxy/mirror, dan `--dry-run=1`):
+   ```bash
+   ./yii idx/sync BBCA,BBRI,TLKM --delay=1500 --dry-run=1
+   ./yii idx/sync BBCA,BBRI,TLKM --delay=1500
+   ```
+4. **Menjalankan via Docker Compose**:
+   ```bash
+   docker compose exec php ./yii migrate --interactive=0
+   docker compose exec php ./yii idx/import-file data/idx-sample.json
+   ```
+
+---
+
+## 11. Roadmap Pengembangan
 
 - [x] Evaluasi dan dokumentasi perbandingan arsitektur Yii 1 ([README-Yii1.md](README-Yii1.md)).
 - [x] Pembaruan dependensi modern Yii 2 (Yii 2.0.54, Symfony Mailer, Bootstrap 4).
@@ -381,9 +449,11 @@ curl -H "Authorization: Bearer token-admin-1234567890" \
 - [x] Integrasi otentikasi pengguna berbasis basis data dengan hashing password.
 - [x] Penyusunan catatan arsitektur & pengembangan komprehensif ([DEVELOPMENT.md](DEVELOPMENT.md)).
 - [x] Verifikasi dan laporan pengujian fungsional menyeluruh ([TESTING.md](TESTING.md)).
-- [x] Migrasi konfigurasi dan test suite ke Codeception v5 ([TODO.md](TODO.md) untuk daftar lanjutan).
+- [x] Migrasi konfigurasi dan test suite ke Codeception v5 + wrapper otomatis `phpbrew` ([`yii2app/tests/bin/codecept`](yii2app/tests/bin/codecept)).
+- [x] Containerisasi lokal Docker Compose (PHP 8.4 + Apache + GD + MariaDB 10.11).
+- [x] Penyediaan RESTful API endpoint (`/api/v1/companies`) untuk konsumsi data pihak ketiga.
+- [x] Hybrid CLI Importer IDX (`./yii idx/sync` & `./yii idx/import-file`) beserta migration pelebaran kolom detail emiten.
 - [ ] Pengumpulan & penyajian data indeks emiten Bursa Efek Indonesia:
   - Data emiten konstituen **IDX30**.
   - Data emiten konstituen **IDX45**.
   - Data emiten konstituen **IDX80**.
-- [x] Penyediaan RESTful API endpoint (`/api/v1/companies`) untuk konsumsi data pihak ketiga.

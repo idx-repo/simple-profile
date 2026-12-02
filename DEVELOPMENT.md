@@ -157,7 +157,13 @@ Otentikasi telah dipindahkan ke basis data melalui tabel `users`:
 File DDL basis data [`db/create-database.sql`](db/create-database.sql) diperbarui dengan ketentuan:
 1. **Engine**: Menggunakan `ENGINE=InnoDB` di semua tabel untuk mendukung constraint `FOREIGN KEY ... ON UPDATE CASCADE ON DELETE RESTRICT`.
 2. **Karakter Set**: Menggunakan `utf8mb4` untuk kepatuhan standar penyimpanan data modern.
-3. **Migration Yii 2**: Dibuat file migration terstandarisasi [`m230101_000000_create_users_table.php`](yii2app/migrations/m230101_000000_create_users_table.php) untuk deployment otomatis.
+3. **Migration Yii 2**:
+   - [`m230101_000000_create_users_table.php`](yii2app/migrations/m230101_000000_create_users_table.php): Membuat tabel `users` beserta seed akun bawaan (`admin` dan `demo`) lengkap dengan `access_token`.
+   - [`m261202_000000_widen_company_detail_columns.php`](yii2app/migrations/m261202_000000_widen_company_detail_columns.php): Memperlebar kolom detail emiten agar data asli IDX tidak terpotong:
+     - `companies.name` (`100` → `200`), sekaligus menyelaraskan validasi `Company::$code` menjadi `max => 4`
+     - `profiles.hq_phone` & `hq_fax` (`40` → `100`), `website` (`100` → `255`), `started_operation` (`char(4)` → `varchar(20)`), `associated_companies` (`100` → `text`)
+     - `shareholders.name`, `commisioners.name`, `directors.name` (`100` → `200`)
+     - `commisioners.job_desc` (`30` → `100`) & `directors.job_desc` (`40` → `100`)
 
 ---
 
@@ -184,6 +190,48 @@ Konfigurasi pengujian di `yii2app/` telah diperbarui agar kompatibel dengan **Co
    - Menghapus ketergantungan fungsi global `expect_that()`/`expect_not()`/`expect()` (yang dihapus di Codeception v5) pada `ContactFormTest`, `LoginFormTest`, dan `UserTest`, digantikan dengan assertion standar PHPUnit (`$this->assertTrue()`, `$this->assertNotNull()`, dll.).
    - Mengubah `$I->amOnPage(['site/contact'])` menjadi `$I->amOnRoute('site/contact')` pada [`ContactFormCest.php`](yii2app/tests/functional/ContactFormCest.php) agar sesuai tipe parameter `string` di Codeception v5.
 3. **Penyelarasan Data User & Database Test**:
-   - [`yii2app/config/test_db.php`](yii2app/config/test_db.php) diarahkan ke `mysql:host=127.0.0.1;port=3306;dbname=simple_profile` sesuai hak akses user `sp`.
+   - [`yii2app/config/test_db.php`](yii2app/config/test_db.php) mendukung override via env (`TEST_DB_HOST`, `TEST_DB_PORT`, `TEST_DB_NAME`) dengan fallback ke `simple_profile`.
    - [`UserTest.php`](yii2app/tests/unit/models/UserTest.php) dan [`LoginFormCest.php`](yii2app/tests/functional/LoginFormCest.php) diselaraskan dengan seed akun database (`id = 1`, `access_token`, dan `auth_key`).
-   - Daftar item perbaikan lanjutan (termasuk `AccessControl`, penyesuaian `Company::$code`, dan dukungan ekstensi GD untuk Captcha) dicatat pada [`TODO.md`](TODO.md).
+   - Wrapper [`yii2app/tests/bin/codecept`](yii2app/tests/bin/codecept) dan skrip Composer (`composer test`, `composer test:unit`, `composer test:functional`) otomatis mendeteksi PHP 8.4 dari `phpbrew` (atau fallback ke `php` di `PATH` untuk Docker/CI).
+   - Daftar item perbaikan lanjutan dicatat pada [`TODO.md`](TODO.md).
+
+---
+
+## 8. Arsitektur RESTful API v1 (`/api/v1/companies`)
+
+Untuk konsumsi data pihak ketiga secara stateless, aplikasi menyediakan modul API berversi di bawah `yii2app/modules/api/`:
+1. **Struktur Modul**:
+   - [`yii2app/modules/api/Module.php`](yii2app/modules/api/Module.php): Modul root `api` yang mendaftarkan sub-modul `v1`.
+   - [`yii2app/modules/api/v1/Module.php`](yii2app/modules/api/v1/Module.php): Menonaktifkan sesi web (`enableSession = false`, `loginUrl = null`) agar permintaan tak terotentikasi mengembalikan HTTP `401` JSON (bukan redirect HTML).
+2. **Resource Serialization & HATEOAS**:
+   - [`CompanyResource.php`](yii2app/modules/api/v1/models/CompanyResource.php) mewarisi `Company` dan mengimplementasikan `yii\web\Linkable`.
+   - Mendefinisikan `fields()` (`id`, `code`, `name`), `extraFields()` (`profile`, `shareholders`, `commissioners`, `directors`), serta `_links` (`self`, `byCode`, `profile`, `shareholders`, `commissioners`, `directors`, `collection`).
+3. **Controller & Keamanan**:
+   - [`BaseApiController.php`](yii2app/modules/api/v1/controllers/BaseApiController.php): Mengatur `ContentNegotiator` (JSON default & XML), `Cors` filter (dijalankan sebelum authenticator agar preflight `OPTIONS` lolos), `HttpBearerAuth` (memanfaatkan `User::findIdentityByAccessToken()`), dan `Serializer` dengan `collectionEnvelope => 'items'`.
+   - [`CompanyController.php`](yii2app/modules/api/v1/controllers/CompanyController.php): Menyediakan CRUD penuh, pencarian (`?q=`, `?code=`, `?name=`), pagination (`?page=`, `?per-page=`), sorting (`?sort=`), eager loading otomatis untuk `?expand=...`, lookup kode ticker (`GET /api/v1/companies/code/{code}`), serta sub-resource (`profile`, `shareholders`, `commissioners`, `directors`).
+4. **Routing & Error Handling**:
+   - [`web.php`](yii2app/config/web.php) dan [`test.php`](yii2app/config/test.php) mengaktifkan `urlManager` dengan `yii\rest\UrlRule`, menambahkan `yii\web\JsonParser`, serta hook `on beforeRequest` untuk memastikan seluruh error pada path `api/*` dikembalikan sebagai JSON.
+
+---
+
+## 9. Arsitektur Hybrid CLI Importer Emiten IDX
+
+Untuk mengimpor data emiten IDX secara andal meski situs `idx.co.id` dilindungi Cloudflare/WAF:
+1. **Service Layer ([`yii2app/services/IdxImporter.php`](yii2app/services/IdxImporter.php))**:
+   - **Parser Multi-Format**: Mendukung JSON native IDX (`GetCompanyProfilesDetail`), JSON sederhana (object/list/wrapper), dan CSV ber-header fleksibel.
+   - **Normalisasi**: Mengekstrak tahun 4 digit dari `TanggalPencatatan`, menggabungkan `AnakPerusahaan` ke `associated_companies`, menambahkan suffix `(Independen)` untuk komisaris independen, memotong string sesuai batas kolom, serta clamping persentase saham `0.00–100.00`.
+   - **Transactional Upsert**: Setiap emiten disimpan dalam transaksi DB (`beginTransaction()`/`commit()`/`rollBack()`), melakukan upsert `Company` dan `Profile`, serta sinkronisasi entitas anak hanya bila key-nya tersedia di payload.
+   - **Deteksi WAF**: Pada mode HTTP (`fetchCompanyDetail()`), respon HTTP 403/503 atau HTML Cloudflare dideteksi dan menghasilkan pesan error yang mengarahkan ke mode file lokal.
+2. **Console Controller ([`yii2app/commands/IdxController.php`](yii2app/commands/IdxController.php))**:
+   - `./yii idx/import-file <path> [--dry-run=1]`
+   - `./yii idx/sync <codes> [--delay=1000] [--base-url=...] [--timeout=20] [--dry-run=1]`
+   - Contoh payload native IDX tersedia di [`yii2app/data/idx-sample.json`](yii2app/data/idx-sample.json).
+
+---
+
+## 10. Containerisasi Docker Compose
+
+Untuk menyamakan lingkungan development dan testing tanpa instalasi manual di host:
+- [`docker-compose.yml`](docker-compose.yml): Menjalankan service `php` (PHP 8.4 + Apache + `mod_rewrite` + `pdo_mysql` + `gd` FreeType + `zip` + `intl` + `opcache`) dan `mariadb` (MariaDB 10.11 dengan inisialisasi otomatis `db/create-database.sql` dan healthcheck).
+- [`docker/php/Dockerfile`](docker/php/Dockerfile): Mengatur `APACHE_DOCUMENT_ROOT=/var/www/html/web` dan memasang Composer 2.
+- [`.env.example`](.env.example): Template konfigurasi port, environment Yii, dan kredensial database.
