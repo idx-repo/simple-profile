@@ -34,7 +34,7 @@ Daftar pekerjaan, perbaikan teknis, dan roadmap pengembangan untuk aplikasi **Si
   - Pengumpulan & penyajian data emiten konstituen **IDX30**.
   - Pengumpulan & penyajian data emiten konstituen **IDX45**.
   - Pengumpulan & penyajian data emiten konstituen **IDX80**.
-- [ ] **RESTful API (`/api/v1/companies`)**
+- [x] **RESTful API (`/api/v1/companies`)**
   Penyediaan endpoint API untuk konsumsi data pihak ketiga (memanfaatkan `User::$access_token` yang sudah disiapkan untuk Bearer Token auth).
 
 ---

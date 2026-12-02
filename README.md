@@ -19,7 +19,8 @@ Aplikasi **Simple Profile** merupakan sistem manajemen profil perusahaan dan emi
 6. [Alur Master-Detail Emiten di Yii 2](#6-alur-master-detail-emiten-di-yii-2)
 7. [Panduan Instalasi & Menjalankan Aplikasi](#7-panduan-instalasi--menjalankan-aplikasi)
 8. [Pengujian Otomatis (Testing)](#8-pengujian-otomatis-testing)
-9. [Roadmap Pengembangan](#9-roadmap-pengembangan)
+9. [RESTful API (`/api/v1/companies`)](#9-restful-api-apiv1companies)
+10. [Roadmap Pengembangan](#10-roadmap-pengembangan)
 
 ---
 
@@ -305,21 +306,23 @@ Akses aplikasi pada peramban melalui alamat: `http://localhost:8080`.
 
 ## 8. Pengujian Otomatis (Testing)
 
-Aplikasi Yii 2 terintegrasi dengan framework pengujian **Codeception v5** (pastikan service MariaDB aktif dan gunakan PHP 8.4+):
+Aplikasi Yii 2 terintegrasi dengan framework pengujian **Codeception v5** (pastikan service MariaDB aktif). Wrapper [`yii2app/tests/bin/codecept`](yii2app/tests/bin/codecept) otomatis mendeteksi dan menggunakan PHP 8.4 dari `phpbrew` (atau fallback ke `php` di `PATH` saat berjalan di Docker/CI):
 
 ```bash
 cd yii2app
-# Build ulang actor classes bila konfigurasi suite berubah
-/home/asep/.phpbrew/php/php-8.4.28/bin/php vendor/bin/codecept build
-
-# Menjalankan seluruh unit test dan functional test
-/home/asep/.phpbrew/php/php-8.4.28/bin/php vendor/bin/codecept run
+# Menjalankan seluruh unit test dan functional test (otomatis via phpbrew)
+./tests/bin/codecept run
+# atau via Composer script:
+composer test
 
 # Menjalankan unit test saja
-/home/asep/.phpbrew/php/php-8.4.28/bin/php vendor/bin/codecept run unit
+./tests/bin/codecept run unit
 
 # Menjalankan functional test
-/home/asep/.phpbrew/php/php-8.4.28/bin/php vendor/bin/codecept run functional
+./tests/bin/codecept run functional
+
+# Build ulang actor classes bila konfigurasi suite berubah
+./tests/bin/codecept build
 ```
 
 > [!NOTE]
@@ -327,7 +330,49 @@ cd yii2app
 
 ---
 
-## 9. Roadmap Pengembangan
+## 9. RESTful API (`/api/v1/companies`)
+
+Aplikasi menyediakan endpoint RESTful API berversi untuk konsumsi data emiten oleh pihak ketiga dengan otentikasi **HTTP Bearer Token** menggunakan kolom `users.access_token`.
+
+### Otentikasi
+Sertakan header berikut pada setiap permintaan:
+```http
+Authorization: Bearer <access_token>
+Accept: application/json
+```
+Token bawaan hasil migrasi (`m230101_000000_create_users_table`): `token-admin-1234567890` (`admin`) dan `token-demo-1234567890` (`demo`).
+
+### Daftar Endpoint
+
+| Method | Endpoint | Keterangan |
+| :--- | :--- | :--- |
+| `GET` | `/api/v1/companies` | Daftar emiten (mendukung `?q=`, `?code=`, `?name=`, `?sort=`, `?page=`, `?per-page=`, `?expand=`) |
+| `POST` | `/api/v1/companies` | Membuat data emiten baru (`code`, `name`) |
+| `GET` | `/api/v1/companies/{id}` | Detail emiten berdasarkan ID (mendukung `?expand=profile,shareholders,commissioners,directors`) |
+| `PUT` / `PATCH` | `/api/v1/companies/{id}` | Memperbarui data emiten |
+| `DELETE` | `/api/v1/companies/{id}` | Menghapus data emiten |
+| `GET` | `/api/v1/companies/code/{code}` | Detail emiten berdasarkan kode ticker (mis. `BBCA`) |
+| `GET` | `/api/v1/companies/{id}/profile` | Profil perusahaan emiten |
+| `GET` | `/api/v1/companies/{id}/shareholders` | Daftar pemegang saham emiten |
+| `GET` | `/api/v1/companies/{id}/commissioners` | Daftar dewan komisaris emiten |
+| `GET` | `/api/v1/companies/{id}/directors` | Daftar dewan direksi emiten |
+
+### Contoh Penggunaan (cURL)
+```bash
+# Daftar emiten dengan pencarian dan ekspansi relasi
+curl -H "Authorization: Bearer token-admin-1234567890" \
+     -H "Accept: application/json" \
+     "http://localhost:8080/api/v1/companies?q=BCA&expand=profile,shareholders"
+
+# Detail emiten berdasarkan kode ticker
+curl -H "Authorization: Bearer token-admin-1234567890" \
+     -H "Accept: application/json" \
+     "http://localhost:8080/api/v1/companies/code/BBCA?expand=profile,shareholders,commissioners,directors"
+```
+
+---
+
+## 10. Roadmap Pengembangan
 
 - [x] Evaluasi dan dokumentasi perbandingan arsitektur Yii 1 ([README-Yii1.md](README-Yii1.md)).
 - [x] Pembaruan dependensi modern Yii 2 (Yii 2.0.54, Symfony Mailer, Bootstrap 4).
@@ -341,4 +386,4 @@ cd yii2app
   - Data emiten konstituen **IDX30**.
   - Data emiten konstituen **IDX45**.
   - Data emiten konstituen **IDX80**.
-- [ ] Penyediaan RESTful API endpoint (`/api/v1/companies`) untuk konsumsi data pihak ketiga.
+- [x] Penyediaan RESTful API endpoint (`/api/v1/companies`) untuk konsumsi data pihak ketiga.
