@@ -20,7 +20,7 @@ Aplikasi **Simple Profile** merupakan sistem manajemen profil perusahaan dan emi
 7. [Panduan Instalasi & Menjalankan Aplikasi](#7-panduan-instalasi--menjalankan-aplikasi)
 8. [Pengujian Otomatis (Testing)](#8-pengujian-otomatis-testing)
 9. [RESTful API (`/api/v1/companies`)](#9-restful-api-apiv1companies)
-10. [Hybrid CLI Importer Emiten IDX (`./yii idx/...`)](#10-hybrid-cli-importer-emiten-idx-yii-idx)
+10. [Hybrid Importer Emiten IDX (Web UI & CLI)](#10-hybrid-importer-emiten-idx-web-ui--cli)
 11. [Roadmap Pengembangan](#11-roadmap-pengembangan)
 
 ---
@@ -68,18 +68,17 @@ yii2app/
 │   ├── db.php          # Konfigurasi koneksi DB berbasis env var (utf8mb4)
 │   ├── params.php      # Parameter global aplikasi
 │   └── test*.php       # Konfigurasi lingkungan testing Codeception
-├── controllers/        # Web Controllers (Site, Company, Profile, Shareholder, Commissioner, Director)
-├── data/               # Sampel dataset lokal untuk importer (idx-sample.json)
+├── controllers/        # Web Controllers (Site, Company, Profile, Shareholder, Commissioner, Director, IdxImport)
 ├── mail/               # Layout & view template untuk pengiriman email
-├── migrations/         # Database migrations (users & pelebaran kolom emiten IDX)
-├── models/             # ActiveRecord models & form models
+├── migrations/         # Database migrations (users idempotent & pelebaran kolom emiten IDX)
+├── models/             # ActiveRecord models & form models (LoginForm, IdxImportForm, dll.)
 ├── modules/            # Modul berversi
 │   └── api/            # Modul RESTful API (/api/v1/companies)
 ├── runtime/            # Log aplikasi, cache file, debug runtime
 ├── services/           # Business & integration services (IdxImporter.php)
 ├── tests/              # Test suite Codeception v5 (unit, functional, bin/codecept wrapper)
 ├── vagrant/            # Skrip provisioning Vagrant / VM
-├── views/              # Template tampilan web (layouts, site, company tabs, dll.)
+├── views/              # Template tampilan web (layouts, site, company tabs + Pjax, idx-import, dll.)
 ├── web/                # Webroot publik (index.php, .htaccess, CSS, favicon)
 ├── widgets/            # Widget kustom antarmuka (Alert.php)
 ├── composer.json       # Definisi dependensi & skrip Composer (`composer test`)
@@ -254,8 +253,9 @@ public function actionView($id)
 ### View (`views/company/view.php`)
 Di Yii 2, tampilan menggunakan komponen bawaan yang lebih kaya:
 - **`yii\widgets\DetailView`**: Untuk data perusahaan dan profil.
-- **`yii\grid\GridView`**: Untuk data daftar pemegang saham, dewan komisaris, dan dewan direksi, menggunakan `ArrayDataProvider` atau `ActiveDataProvider`.
-- **Bootstrap 4 Tabs / Cards**: Mengorganisir data anak menjadi tab terpisah ("Profil", "Pemegang Saham", "Dewan Komisaris", "Direksi") agar antarmuka lebih rapi dan informatif dibandingkan tampilan linear vertikal Yii 1.
+- **`yii\grid\GridView` + `yii\widgets\Pjax` + `yii\bootstrap4\LinkPager`**: Untuk data daftar pemegang saham, dewan komisaris, dan dewan direksi, dengan parameter pagination & sorting terisolasi per tab (`sh-page`/`sh-sort`, `cm-page`/`cm-sort`, `dr-page`/`dr-sort`) sehingga perpindahan halaman tetap berada di tab aktif tanpa reload seluruh halaman.
+- **Bootstrap 4 Tabs / Cards**: Mengorganisir data anak menjadi tab terpisah ("Profil Perusahaan", "Pemegang Saham", "Dewan Komisaris", "Dewan Direksi") agar antarmuka lebih rapi dan informatif dibandingkan tampilan linear vertikal Yii 1.
+- **Beranda & Tentang**: Halaman beranda (`/`) menampilkan ringkasan statistik langsung dari database (jumlah emiten, profil, pemegang saham, komisaris & direksi), kartu fitur utama, serta daftar akses cepat emiten; halaman Tentang (`/site/about`) menyajikan profil proyek dan stack teknologi; halaman Contact bawaan template telah dihapus.
 
 ---
 
@@ -402,14 +402,16 @@ curl -X PATCH \
 
 ---
 
-## 10. Hybrid CLI Importer Emiten IDX (`./yii idx/...`)
+## 10. Hybrid Importer Emiten IDX (Web UI & CLI)
 
-Untuk mengisi atau memperbarui data emiten secara otomatis dan transaksional ke 5 tabel (`companies`, `profiles`, `shareholders`, `commisioners`, `directors`), tersedia console command [`IdxController`](yii2app/commands/IdxController.php) dan service [`IdxImporter`](yii2app/services/IdxImporter.php).
+Untuk mengisi atau memperbarui data emiten secara otomatis dan transaksional ke 5 tabel (`companies`, `profiles`, `shareholders`, `commisioners`, `directors`), tersedia dua antarmuka yang sama-sama menggunakan service [`IdxImporter`](yii2app/services/IdxImporter.php):
+- **Web UI (`/idx-import/index`)**: Halaman **Import IDX** berbasis Bootstrap 4 Tabs (dilindungi `AccessControl` untuk pengguna yang sudah login), menyediakan tab **Upload File (JSON / CSV)** (maks. 5 MB) dan **Sync via HTTP** (maks. 10 kode per request web) lengkap dengan checkbox *Dry-Run* dan tabel ringkasan hasil.
+- **Console CLI (`./yii idx/...`)**: Controller [`IdxController`](yii2app/commands/IdxController.php) untuk impor lokal maupun sinkronisasi massal.
 
 ### Format Input yang Didukung
 | Format | Keterangan |
 | :--- | :--- |
-| **Native IDX JSON** | Payload `GetCompanyProfilesDetail` (`Profiles`, `PemegangSaham`, `Komisaris`, `Direktur`, `AnakPerusahaan`), contoh di [`yii2app/data/idx-sample.json`](yii2app/data/idx-sample.json) |
+| **Native IDX JSON** | Payload `GetCompanyProfilesDetail` (`Profiles`, `PemegangSaham`, `Komisaris`, `Direktur`, `AnakPerusahaan`), sampel real IDX tersedia di direktori [`data/`](data/) (`BBCA`, `BBNI`, `BBRI`, `BBTN`, `BMRI`) |
 | **Simplified JSON** | Single object, list, atau wrapper (`items`, `data`, `companies`, `Results`) dengan key `code`, `name`, `profile`, `shareholders`, `commissioners`, `directors` |
 | **CSV** | Daftar emiten dengan header fleksibel (ID/EN), mis. `Kode Emiten`, `Nama Emiten`, `Alamat`, `Telepon`, `Fax`, `Website`, `Tahun Operasi`, `Anak Perusahaan` |
 
@@ -422,21 +424,18 @@ Untuk mengisi atau memperbarui data emiten secara otomatis dan transaksional ke 
 2. **Mode Import File Lokal (JSON/CSV)** — direkomendasikan bila `idx.co.id` memblokir request HTTP CLI dengan Cloudflare:
    ```bash
    # Simulasi (dry-run) tanpa menulis ke database
-   ./yii idx/import-file data/idx-sample.json --dry-run=1
+   ./yii idx/import-file ../data/idx-BBCA-20261202-1400.json --dry-run=1
 
    # Import & upsert ke database
-   ./yii idx/import-file data/idx-sample.json
+   ./yii idx/import-file ../data/idx-BBCA-20261202-1400.json
    ```
 3. **Mode HTTP Sync per Kode Emiten** (mendukung `--delay` ms, `--timeout` detik, `--base-url` untuk proxy/mirror, dan `--dry-run=1`):
    ```bash
    ./yii idx/sync BBCA,BBRI,TLKM --delay=1500 --dry-run=1
    ./yii idx/sync BBCA,BBRI,TLKM --delay=1500
    ```
-4. **Menjalankan via Docker Compose**:
-   ```bash
-   docker compose exec php ./yii migrate --interactive=0
-   docker compose exec php ./yii idx/import-file data/idx-sample.json
-   ```
+4. **Menjalankan via Web UI (Docker Compose)**:
+   - Login di `http://localhost:8080/site/login` (`admin` / `admin`), lalu buka menu **Import IDX** (`http://localhost:8080/idx-import/index`) dan unggah file dari folder [`data/`](data/).
 
 ---
 
@@ -445,14 +444,14 @@ Untuk mengisi atau memperbarui data emiten secara otomatis dan transaksional ke 
 - [x] Evaluasi dan dokumentasi perbandingan arsitektur Yii 1 ([README-Yii1.md](README-Yii1.md)).
 - [x] Pembaruan dependensi modern Yii 2 (Yii 2.0.54, Symfony Mailer, Bootstrap 4).
 - [x] Porting lengkap model ActiveRecord Yii 2 (`Company`, `Profile`, `Shareholder`, `Commissioner`, `Director`).
-- [x] Implementasi UI Master-Detail interaktif berbasis Bootstrap 4 Tabs.
+- [x] Implementasi UI Master-Detail interaktif berbasis Bootstrap 4 Tabs + Pjax pagination terisolasi per tab.
+- [x] Pembaruan branding & halaman Beranda (statistik DB langsung), Tentang, serta penghapusan halaman Contact bawaan.
 - [x] Integrasi otentikasi pengguna berbasis basis data dengan hashing password.
 - [x] Penyusunan catatan arsitektur & pengembangan komprehensif ([DEVELOPMENT.md](DEVELOPMENT.md)).
-- [x] Verifikasi dan laporan pengujian fungsional menyeluruh ([TESTING.md](TESTING.md)).
-- [x] Migrasi konfigurasi dan test suite ke Codeception v5 + wrapper otomatis `phpbrew` ([`yii2app/tests/bin/codecept`](yii2app/tests/bin/codecept)).
+- [x] Verifikasi penuh seluruh test suite Codeception v5 (28 tests, 111 assertions) + wrapper otomatis `phpbrew` ([`yii2app/tests/bin/codecept`](yii2app/tests/bin/codecept)) ([TESTING.md](TESTING.md)).
 - [x] Containerisasi lokal Docker Compose (PHP 8.4 + Apache + GD + MariaDB 10.11).
 - [x] Penyediaan RESTful API endpoint (`/api/v1/companies`) untuk konsumsi data pihak ketiga.
-- [x] Hybrid CLI Importer IDX (`./yii idx/sync` & `./yii idx/import-file`) beserta migration pelebaran kolom detail emiten.
+- [x] Hybrid Importer IDX (Web UI `/idx-import` & CLI `./yii idx/...`), migration pelebaran kolom, dan sample data real 5 bank IDX ([`data/`](data/)).
 - [ ] Pengumpulan & penyajian data indeks emiten Bursa Efek Indonesia:
   - Data emiten konstituen **IDX30**.
   - Data emiten konstituen **IDX45**.

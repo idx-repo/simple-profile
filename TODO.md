@@ -18,10 +18,10 @@ Daftar pekerjaan, perbaikan teknis, dan roadmap pengembangan untuk aplikasi **Si
 ---
 
 ## 2. Pengujian & Environment (Codeception / PHP 8.4)
-- [ ] **Verifikasi Penuh Test Suite dengan MariaDB Aktif**
-  Nyalakan service MariaDB (`mariadb.service`) lalu jalankan ulang seluruh test suite Codeception via PHP 8.4.28 (`phpbrew`) untuk memastikan 10 test berbasis DB (`LoginFormCest`, `LoginFormTest`, `UserTest`) lulus.
-- [ ] **Dukungan GD/Imagick untuk Captcha di `ContactFormCest`**
-  Build/aktifkan ekstensi `gd` (dengan FreeType) atau `imagick` pada PHP 8.4.28 (`phpbrew`) agar 4 test `ContactFormCest` tidak gagal pada widget `yii\captcha\Captcha`.
+- [x] **Verifikasi Penuh Test Suite dengan MariaDB Aktif**
+  Seluruh 28 test (11 Functional + 17 Unit, 111 assertions) termasuk `CompanyApiCest`, `LoginFormCest`, `LoginFormTest`, `UserTest`, `CompanyResourceTest`, `IdxImportFormTest`, dan `IdxImporterTest` telah diverifikasi lulus 100% via Docker Compose (`docker compose exec -T php ./vendor/bin/codecept run`).
+- [x] **Penghapusan `ContactFormCest` (Halaman Contact Dihapus)**
+  Halaman kontak bawaan template (`site/contact`, `ContactForm`, `ContactFormCest`, `ContactFormTest`) telah dihapus dari aplikasi sehingga tidak ada lagi ketergantungan Captcha pada test suite.
 - [ ] **Tambahkan Unit & Functional Test untuk Modul Emiten**
   Buat test coverage untuk `Company`, `CompanySearch`, `Profile`, `Shareholder`, `Commissioner`, dan `Director` (CRUD, relasi ActiveRecord, dan validasi).
 - [ ] **Pisahkan Database Testing**

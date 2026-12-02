@@ -120,13 +120,15 @@ Tampilan detail emiten dirombak total dari tampilan vertikal panjang di Yii 1 me
      - Memanfaatkan `DetailView` untuk menampilkan alamat, telepon, fax, tahun pendirian, dan afiliasi.
      - Deteksi otomatis protokol link situs web (`http://` / `https://`) yang terbuka di tab baru (`target="_blank"`).
      - *Empty State*: Menampilkan alert informatif dengan tombol `+ Tambah Profil` jika belum ada profil.
-   - **Tab 2: Pemegang Saham (`_shareholders_tab.php`)**:
-     - `GridView` dengan format persentase saham `XX,XX %`.
-     - Tombol cepat untuk menambah, mengedit, dan menghapus pemegang saham.
-   - **Tab 3: Dewan Komisaris (`_commissioners_tab.php`)**:
-     - `GridView` dengan badge peran/jabatan dewan komisaris.
-   - **Tab 4: Dewan Direksi (`_directors_tab.php`)**:
-     - `GridView` dengan badge peran/jabatan jajaran direksi.
+   - **Tab 2–4 (`_shareholders_tab.php`, `_commissioners_tab.php`, `_directors_tab.php`)**:
+     - `GridView` dibungkus `yii\widgets\Pjax` dengan `yii\bootstrap4\LinkPager`.
+     - Setiap `ActiveDataProvider` di [`CompanyController::actionView()`](yii2app/controllers/CompanyController.php) memakai parameter pagination & sorting terisolasi (`sh-page`/`sh-sort`, `cm-page`/`cm-sort`, `dr-page`/`dr-sort`) plus parameter `tab` agar perpindahan halaman tetap berada di tab aktif.
+
+### Branding, Beranda & Tentang
+- `Yii::$app->name` disetel ke `'Simple Profile'` pada [`web.php`](yii2app/config/web.php) dan [`test.php`](yii2app/config/test.php).
+- Halaman Beranda ([`views/site/index.php`](yii2app/views/site/index.php)) menampilkan ringkasan statistik basis data secara langsung dari `SiteController::actionIndex()`, 3 kartu fitur utama, serta daftar emiten terdaftar.
+- Halaman Tentang ([`views/site/about.php`](yii2app/views/site/about.php)) menyajikan profil proyek IDX-Repo, daftar fitur, dan ringkasan teknologi.
+- Halaman Contact bawaan template (`site/contact`, `ContactForm`, `ContactFormCest`, `ContactFormTest`) telah dihapus.
 
 ### Controller Anak (Sub-Entity Controllers)
 Untuk menjaga modularitas kode, setiap entitas anak memiliki controller khusus:
@@ -225,7 +227,11 @@ Untuk mengimpor data emiten IDX secara andal meski situs `idx.co.id` dilindungi 
 2. **Console Controller ([`yii2app/commands/IdxController.php`](yii2app/commands/IdxController.php))**:
    - `./yii idx/import-file <path> [--dry-run=1]`
    - `./yii idx/sync <codes> [--delay=1000] [--base-url=...] [--timeout=20] [--dry-run=1]`
-   - Contoh payload native IDX tersedia di [`yii2app/data/idx-sample.json`](yii2app/data/idx-sample.json).
+3. **Web UI Controller & Form ([`IdxImportController.php`](yii2app/controllers/IdxImportController.php), [`IdxImportForm.php`](yii2app/models/IdxImportForm.php))**:
+   - Dilindungi `AccessControl` (hanya user login) dan validasi CSRF.
+   - Mendukung tab **Upload File (JSON/CSV)** (maks. 5 MB) dan tab **Sync via HTTP** (maks. 10 kode per request web) dengan opsi *dry-run* serta tabel ringkasan hasil.
+4. **Sample Data Real IDX ([`data/`](data/))**:
+   - Berisi 5 file JSON detail real dari IDX: `BBCA`, `BBNI`, `BBRI`, `BBTN`, dan `BMRI`.
 
 ---
 

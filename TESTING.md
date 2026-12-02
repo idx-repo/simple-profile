@@ -35,7 +35,10 @@ Dokumen ini mencatat metodologi, matriks pengujian, log eksekusi, serta hasil ve
 | **TC-09** | **Unit Test - REST API `CompanyResource`** | Uji `CompanyResourceTest` (`fields()`, `extraFields()`, HATEOAS `_links`) via `yii2app/tests/bin/codecept`. | `2 tests, 14 assertions` lulus tanpa error. | **PASS** |
 | **TC-10** | **Unit Test - Hybrid `IdxImporter`** | Uji `IdxImporterTest` (JSON native IDX, JSON wrapper, normalisasi, CSV, dry-run) via `yii2app/tests/bin/codecept`. | `3 tests, 29 assertions` lulus tanpa error. | **PASS** |
 | **TC-11** | **CLI Dry-Run - Importer IDX** | Eksekusi `./yii idx/import-file data/idx-sample.json --dry-run=1` via PHP 8.4 (`phpbrew`). | Output menampilkan ringkasan `[DRY-RUN] BBCA` (1 profil, 2 pemegang saham, 2 komisaris, 2 direksi) dengan exit code `0`. | **PASS** |
-| **TC-12** | **Functional Test - REST API `CompanyApiCest`** | Uji 401 unauthorized/invalid token, validasi 422, siklus CRUD, `?expand`, `?q`, lookup kode ticker, dan sub-resource. | Seluruh 5 skenario lulus saat service MariaDB aktif. | **READY (Needs DB)** |
+| **TC-12** | **Functional Test - REST API `CompanyApiCest`** | Uji 401 unauthorized/invalid token, validasi 422, siklus CRUD, `?expand`, `?q`, lookup kode ticker, dan sub-resource di Docker. | Seluruh 5 skenario lulus. | **PASS** |
+| **TC-13** | **Unit Test - Web Form `IdxImportFormTest`** | Uji validasi skenario `file` dan `sync` (batas maks 10 kode, format kode, URL opsional) via `yii2app/tests/bin/codecept`. | `5 tests, 11 assertions` lulus tanpa error. | **PASS** |
+| **TC-14** | **Pagination & Tab Isolation (`Pjax`)** | Uji `GET /company/view?id=2&sh-page=2&tab=shareholders` dan `dr-page=2&tab=directors` di Docker. | Tab aktif tetap berada di Pemegang Saham / Dewan Direksi tanpa kembali ke Profil. | **PASS** |
+| **TC-15** | **Full Codeception Suite (Docker)** | Eksekusi `docker compose exec -T php ./vendor/bin/codecept run` (11 Functional + 17 Unit). | `OK (28 tests, 111 assertions)` — seluruh test lulus 100%. | **PASS** |
 
 ---
 
@@ -139,6 +142,16 @@ $ /home/asep/.phpbrew/php/php-8.4.28/bin/php yii2app/yii idx/import-file data/id
 Mengimpor 1 emiten dari /home/asep/Github/asepkcakep/simple-profile/yii2app/data/idx-sample.json [DRY-RUN]...
 [DRY-RUN] BBCA - PT Bank Central Asia Tbk. (profile: 1, shareholders: 2, commissioners: 2, directors: 2)
 Selesai: 1 berhasil, 0 gagal.
+```
+
+#### 4. Full Codeception Test Suite di Docker Compose
+```text
+$ docker compose exec -T php ./vendor/bin/codecept run
+Codeception PHP Testing Framework v5.3.4
+Functional Tests (11): CompanyApiCest (5/5), LoginFormCest (6/6) -> PASS
+Unit Tests (17): CompanyResourceTest (2/2), IdxImportFormTest (5/5), LoginFormTest (3/3), UserTest (4/4), IdxImporterTest (3/3) -> PASS
+------------------------------------------------------------
+OK (28 tests, 111 assertions)
 ```
 
 ---
