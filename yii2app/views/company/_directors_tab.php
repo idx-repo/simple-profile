@@ -1,7 +1,9 @@
 <?php
 
 use yii\bootstrap4\Html;
+use yii\bootstrap4\LinkPager;
 use yii\grid\GridView;
+use yii\widgets\Pjax;
 
 /* @var $this yii\web\View */
 /* @var $model app\models\Company */
@@ -13,8 +15,13 @@ use yii\grid\GridView;
         <?= Html::a('&plus; Tambah Direktur', ['director/create', 'comp_id' => $model->id], ['class' => 'btn btn-sm btn-success']) ?>
     </div>
 
+    <?php Pjax::begin(['id' => 'pjax-directors', 'timeout' => 5000]); ?>
     <?= GridView::widget([
         'dataProvider' => $dataProvider,
+        'pager' => [
+            'class' => LinkPager::class,
+            'options' => ['class' => 'pagination mt-3 mb-0'],
+        ],
         'summary' => '<p class="text-muted small">Menampilkan <strong>{begin} - {end}</strong> dari <strong>{totalCount}</strong> direktur</p>',
         'emptyText' => '<div class="alert alert-light border text-center text-muted">Belum ada data direksi untuk emiten ini.</div>',
         'tableOptions' => ['class' => 'table table-hover table-bordered mb-0'],
@@ -45,11 +52,15 @@ use yii\grid\GridView;
                 'template' => '{update} {delete}',
                 'buttons' => [
                     'update' => function ($url, $data) {
-                        return Html::a('Edit', ['director/update', 'id' => $data->id], ['class' => 'btn btn-xs btn-sm btn-outline-primary mr-1']);
+                        return Html::a('Edit', ['director/update', 'id' => $data->id], [
+                            'class' => 'btn btn-xs btn-sm btn-outline-primary mr-1',
+                            'data-pjax' => '0',
+                        ]);
                     },
                     'delete' => function ($url, $data) {
                         return Html::a('Hapus', ['director/delete', 'id' => $data->id], [
                             'class' => 'btn btn-xs btn-sm btn-outline-danger',
+                            'data-pjax' => '0',
                             'data' => [
                                 'confirm' => 'Apakah Anda yakin ingin menghapus direktur ini?',
                                 'method' => 'post',
@@ -60,4 +71,5 @@ use yii\grid\GridView;
             ],
         ],
     ]); ?>
+    <?php Pjax::end(); ?>
 </div>

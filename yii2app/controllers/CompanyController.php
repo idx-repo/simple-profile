@@ -57,23 +57,64 @@ class CompanyController extends Controller
     public function actionView($id)
     {
         $model = $this->findModelWithRelations($id);
+        $queryParams = Yii::$app->request->queryParams;
+
+        $activeTab = $queryParams['tab'] ?? null;
+        if (!in_array($activeTab, ['profile', 'shareholders', 'commissioners', 'directors'], true)) {
+            if (isset($queryParams['sh-page']) || isset($queryParams['sh-sort'])) {
+                $activeTab = 'shareholders';
+            } elseif (isset($queryParams['cm-page']) || isset($queryParams['cm-sort'])) {
+                $activeTab = 'commissioners';
+            } elseif (isset($queryParams['dr-page']) || isset($queryParams['dr-sort'])) {
+                $activeTab = 'directors';
+            } else {
+                $activeTab = 'profile';
+            }
+        }
 
         $shareholdersProvider = new ActiveDataProvider([
             'query' => Shareholder::find()->where(['comp_id' => $id]),
-            'pagination' => ['pageSize' => 10],
-            'sort' => ['defaultOrder' => ['shares' => SORT_DESC]],
+            'pagination' => [
+                'pageSize' => 10,
+                'pageParam' => 'sh-page',
+                'pageSizeParam' => 'sh-per-page',
+                'params' => array_merge($queryParams, ['tab' => 'shareholders']),
+            ],
+            'sort' => [
+                'defaultOrder' => ['shares' => SORT_DESC],
+                'sortParam' => 'sh-sort',
+                'params' => array_merge($queryParams, ['tab' => 'shareholders']),
+            ],
         ]);
 
         $commissionersProvider = new ActiveDataProvider([
             'query' => Commissioner::find()->where(['comp_id' => $id]),
-            'pagination' => ['pageSize' => 10],
-            'sort' => ['defaultOrder' => ['id' => SORT_ASC]],
+            'pagination' => [
+                'pageSize' => 10,
+                'pageParam' => 'cm-page',
+                'pageSizeParam' => 'cm-per-page',
+                'params' => array_merge($queryParams, ['tab' => 'commissioners']),
+            ],
+            'sort' => [
+                'defaultOrder' => ['id' => SORT_ASC],
+                'sortParam' => 'cm-sort',
+                'params' => array_merge($queryParams, ['tab' => 'commissioners']),
+            ],
         ]);
 
         $directorsProvider = new ActiveDataProvider([
             'query' => Director::find()->where(['comp_id' => $id]),
-            'pagination' => ['pageSize' => 10],
-            'sort' => ['defaultOrder' => ['id' => SORT_ASC]],
+            'pagination' => [
+                'pageSize' => 10,
+                'pageParam' => 'dr-page',
+                'pageSizeParam' => 'dr-per-page',
+                'params' => array_merge($queryParams, ['tab' => 'directors']),
+            ],
+            'sort' => [
+                'defaultOrder' => ['id' => SORT_ASC],
+                'sortParam' => 'dr-sort',
+                'params' => array_merge($queryParams, ['tab' => 'directors']),
+            ],
         ]);
 
         return $this->render('view', [
@@ -82,6 +123,7 @@ class CompanyController extends Controller
             'shareholdersProvider' => $shareholdersProvider,
             'commissionersProvider' => $commissionersProvider,
             'directorsProvider' => $directorsProvider,
+            'activeTab' => $activeTab,
         ]);
     }
 

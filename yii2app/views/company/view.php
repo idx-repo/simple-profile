@@ -9,6 +9,9 @@ use yii\bootstrap4\Tabs;
 /* @var $shareholdersProvider yii\data\ActiveDataProvider */
 /* @var $commissionersProvider yii\data\ActiveDataProvider */
 /* @var $directorsProvider yii\data\ActiveDataProvider */
+/* @var $activeTab string */
+
+$activeTab = $activeTab ?? 'profile';
 
 $this->title = "[{$model->code}] {$model->name}";
 $this->params['breadcrumbs'][] = ['label' => 'Perusahaan', 'url' => ['index']];
@@ -51,7 +54,7 @@ $this->params['breadcrumbs'][] = $model->code;
                             'model' => $model,
                             'profile' => $profile,
                         ]),
-                        'active' => true,
+                        'active' => $activeTab === 'profile',
                     ],
                     [
                         'label' => 'Pemegang Saham (' . count($model->shareholders) . ')',
@@ -59,6 +62,7 @@ $this->params['breadcrumbs'][] = $model->code;
                             'model' => $model,
                             'dataProvider' => $shareholdersProvider,
                         ]),
+                        'active' => $activeTab === 'shareholders',
                     ],
                     [
                         'label' => 'Dewan Komisaris (' . count($model->commissioners) . ')',
@@ -66,6 +70,7 @@ $this->params['breadcrumbs'][] = $model->code;
                             'model' => $model,
                             'dataProvider' => $commissionersProvider,
                         ]),
+                        'active' => $activeTab === 'commissioners',
                     ],
                     [
                         'label' => 'Dewan Direksi (' . count($model->directors) . ')',
@@ -73,6 +78,7 @@ $this->params['breadcrumbs'][] = $model->code;
                             'model' => $model,
                             'dataProvider' => $directorsProvider,
                         ]),
+                        'active' => $activeTab === 'directors',
                     ],
                 ],
                 'options' => ['class' => 'nav-tabs mb-3 font-weight-bold'],

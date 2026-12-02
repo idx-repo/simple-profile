@@ -13,6 +13,10 @@ class m230101_000000_create_users_table extends Migration
      */
     public function safeUp()
     {
+        if ($this->db->schema->getTableSchema('{{%users}}', true) !== null) {
+            return;
+        }
+
         $tableOptions = null;
         if ($this->db->driverName === 'mysql') {
             $tableOptions = 'CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci ENGINE=InnoDB';
