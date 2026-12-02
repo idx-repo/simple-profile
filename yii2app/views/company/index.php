@@ -15,6 +15,9 @@ $this->params['breadcrumbs'][] = $this->title;
     <div class="d-flex justify-content-between align-items-center mb-3">
         <h1><?= Html::encode($this->title) ?></h1>
         <p class="mb-0">
+            <?php if (!Yii::$app->user->isGuest): ?>
+                <?= Html::a('Import IDX', ['/idx-import/index'], ['class' => 'btn btn-outline-primary mr-2']) ?>
+            <?php endif; ?>
             <?= Html::a('<span class="mr-1">&plus;</span> Tambah Perusahaan', ['create'], ['class' => 'btn btn-success']) ?>
         </p>
     </div>
