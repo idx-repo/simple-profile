@@ -44,6 +44,9 @@
     }
   },
   "scripts": {
+    "test": "tests/bin/codecept run",
+    "test:unit": "tests/bin/codecept run unit",
+    "test:functional": "tests/bin/codecept run functional",
     "post-install-cmd": [
       "yii\\composer\\Installer::postInstall"
     ],

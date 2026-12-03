@@ -1,0 +1,55 @@
+services:
+  php:
+    build:
+      context: ./docker/php
+      dockerfile: Dockerfile
+    container_name: simple-profile-php
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-8080}:80"
+    volumes:
+      - ./yii2app:/var/www/html
+    environment:
+      APP_ENV: ${APP_ENV:-dev}
+      YII_ENV: ${YII_ENV:-dev}
+      YII_DEBUG: ${YII_DEBUG:-true}
+      DB_HOST: ${DB_HOST:-mariadb}
+      DB_PORT: ${DB_PORT:-3306}
+      DB_NAME: ${DB_NAME:-simple_profile}
+      DB_USER: ${DB_USER:-sp}
+      DB_PASS: ${DB_PASS:-sp}
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    networks:
+      - simple-profile-net
+
+  mariadb:
+    image: mariadb:10.11
+    container_name: simple-profile-mariadb
+    restart: unless-stopped
+    ports:
+      - "${DB_EXPOSE_PORT:-3306}:3306"
+    environment:
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:-root}
+      MARIADB_DATABASE: ${DB_NAME:-simple_profile}
+      MARIADB_USER: ${DB_USER:-sp}
+      MARIADB_PASSWORD: ${DB_PASS:-sp}
+    volumes:
+      - mariadb_data:/var/lib/mysql
+      - ./db/create-database.sql:/docker-entrypoint-initdb.d/01-create-database.sql:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - simple-profile-net
+
+volumes:
+  mariadb_data:
+
+networks:
+  simple-profile-net:
+    driver: bridge
